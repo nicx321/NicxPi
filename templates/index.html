@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+    <h1>UniPi Apps</h1>
+    <p class="important">
+    <div class="grid-container">
+        {% for btn in buttons %}
+            <a href="/{{ btn }}" class="grid-button">{{ btn }}</a>
+        {% endfor %}
+    </div>
+    </p>
+{% endblock %}
