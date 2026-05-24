@@ -13,9 +13,6 @@ my_routes = Blueprint(
     template_folder=local_templates
 )
 
-def init_app():
-    logger.info("I2C Watcher inited")
-
 @my_routes.route('/')
 def I2CWatchHome():
     return render_template("I2CWatch_index.html")

@@ -1,55 +1,73 @@
-import logging
 import os
-from flask import Blueprint, render_template
-import posix_ipc
-import json
-import threading
-import time
+import sys
+import importlib.util
+import logging
+from flask import Flask, render_template, request
 
-logger = logging.getLogger(f"app.Apps.{__name__}")
+console_handler = logging.StreamHandler(sys.stdout)
+console_handler.setLevel(logging.DEBUG)
 
-current_dir = os.path.dirname(os.path.abspath(__file__))
-local_templates = os.path.join(current_dir, "templates")
+file_handler = logging.FileHandler('app.log', mode='w', encoding='utf-8')
+file_handler.setLevel(logging.INFO)
 
-my_routes = Blueprint(
-    "ADGraph", 
-    __name__, 
-    template_folder=local_templates
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s [%(levelname)s] (%(name)s) %(message)s',
+    handlers=[console_handler, file_handler]
 )
 
-QUEUE_MISO = "/ADGraph_MISO"
-QUEUE_MOSI = "/ADGraph_MOSI"
+logger = logging.getLogger("app.main")
 
-state = {}
+app = Flask(__name__)
 
-def BGLoop():
-    while True:
-        time.sleep(0.5)
-        try:
-            message_bytes, priority = mq_MISO.receive()
-        except posix_ipc.BusyError:
-            continue
-        message = message_bytes.decode('utf-8')
-        message = json.loads(message)
-        logger.info(f"MISO: {message}")
+loaded_apps = [
+    d for d in os.listdir("Apps") 
+    if os.path.isdir(os.path.join("Apps", d)) and not d.startswith("__")
+]
+loaded_apps_mods = []
 
-def SH_DWN():
-    global mq_MISO, mq_MOSI
-    logger.info("Sent SH_DWN to bg proc")
-    mq_MOSI.send(json.dumps({"C": "SH_DWN"}).encode('utf-8'), priority=10)
+for module_name in loaded_apps:
+    file_path = f"Apps/{module_name}/App.py"
 
-def init_app():
-    global mq_MISO, mq_MOSI
-    mq_MISO = posix_ipc.MessageQueue(QUEUE_MISO, flags=posix_ipc.O_CREAT | posix_ipc.O_NONBLOCK, mode=0o666)
-    mq_MOSI = posix_ipc.MessageQueue(QUEUE_MOSI, flags=posix_ipc.O_CREAT | posix_ipc.O_NONBLOCK, mode=0o666)
+    if not os.path.exists(file_path):
+        continue
+
+    spec = importlib.util.spec_from_file_location(module_name, file_path)
+    routes_module = importlib.util.module_from_spec(spec)
+    loaded_apps_mods.append(routes_module)
+    sys.modules[module_name] = routes_module
+    spec.loader.exec_module(routes_module)
+
+    my_routes = routes_module.my_routes
+
+    app.register_blueprint(my_routes, url_prefix=f'/{module_name}')
+
+    if hasattr(routes_module, "init_app") and callable(routes_module.init_app):
+        routes_module.init_app()
+        logger.info(f"{module_name} Initialized with init_app()")
+    else:
+        logger.info(f"{module_name} Initialized without init_app()")
+
+@app.route("/")
+def hello_world():
+    for mod in loaded_apps_mods: # Send disable to all modules
+        if hasattr(mod, "SH_DWN") and callable(mod.SH_DWN):
+            logger.info(f"Called SH_DWN on {mod}")
+            mod.SH_DWN()
+
+    return render_template("index.html", buttons=loaded_apps)
+
+@app.route("/brighness", methods=["GET", "POST"])
+def Setbrighness():
+    with open("/sys/class/backlight/11-0045/actual_brightness", "r") as f:
+        brightness = int(f.readline())
     
-    bg_thrd = threading.Thread(target=BGLoop)
-    bg_thrd.start()
+    if request.method == "POST":
+        brightness = request.form.get("slider")
+        with open("/sys/class/backlight/11-0045/brightness", "w") as f:
+            f.write(str(brightness))
     
-    logger.info("ADGraph Watcher inited")
+    return render_template("brightness.html", value=brightness)
 
-@my_routes.route('/')
-def ADGraphHome():
-    global mq_MISO, mq_MOSI
-    mq_MOSI.send(json.dumps({"C": "ST_UP"}).encode('utf-8'), priority=10)
-    return render_template("ADGraph_index.html")
+if __name__ == "__main__":
+    app.run(debug=True)

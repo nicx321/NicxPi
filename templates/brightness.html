@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block content %}
+
+     <style>
+        /* Container styling */
+        .slider-container {
+            max-width: 500px;
+            margin-bottom: 20px;
+        }
+
+        /* 1. Make the slider wider and taller */
+        .big-slider {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 15px; /* Thicker track */
+            border-radius: 10px;
+            background: #ddd;
+            outline: none;
+        }
+
+        /* 2. Make the slider handle (thumb) bigger for Chrome/Safari/Edge */
+        .big-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 30px; /* Big handle */
+            height: 30px;
+            border-radius: 50%;
+            background: #04AA6D;
+            cursor: pointer;
+            transition: 0.1s;
+        }
+
+        .big-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.2); /* Grows slightly on hover */
+        }
+
+        /* 3. Make the slider handle bigger for Firefox */
+        .big-slider::-moz-range-thumb {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: #04AA6D;
+            cursor: pointer;
+            border: none;
+            transition: 0.1s;
+        }
+
+        .big-slider::-moz-range-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        /* Make text font larger */
+        .large-text {
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 18px;
+            cursor: pointer;
+        }
+    </style>
+
+    <br> <br> <br> <br>
+    <form action="/brighness" method="POST">
+        <div class="slider-container">
+            <input type="range" name="slider" min="0" max="255" class="big-slider" 
+                value="{{ value }}" id="mySlider" 
+                oninput="document.getElementById('display').innerText = this.value">
+        </div>
+        <p>Current Value: <span id="display">{{ value }}</span></p>
+
+        <button type="submit">Set</button>
+    </form>
+{% endblock %}
