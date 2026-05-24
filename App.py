@@ -16,7 +16,6 @@ logging.basicConfig(
     handlers=[console_handler, file_handler]
 )
 
-
 logger = logging.getLogger("app.main")
 
 app = Flask(__name__)
@@ -38,8 +37,6 @@ for module_name in loaded_apps:
     spec.loader.exec_module(routes_module)
 
     my_routes = routes_module.my_routes
-
-
 
     app.register_blueprint(my_routes, url_prefix=f'/{module_name}')
 
